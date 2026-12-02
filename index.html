@@ -1,0 +1,252 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>どちらの壺？</title>
+<style>
+:root{
+  --bg:#F4EDE1; --card:#FFFBF4; --ink:#2A2119; --sub:#6B5B4B;
+  --accent:#B5532A; --accent2:#2E6B6E; --line:#E2D5C1;
+  --red:#C8322B; --blue:#2B5BB5;
+}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--ink);
+  font-family:-apple-system,BlinkMacSystemFont,"Hiragino Sans","Hiragino Kaku Gothic ProN","Noto Sans JP","Yu Gothic",Meiryo,sans-serif;
+  -webkit-text-size-adjust:100%}
+.wrap{max-width:520px;margin:0 auto;padding:20px 16px 48px;min-height:100vh}
+.eyebrow{font-size:13px;font-weight:700;color:var(--accent);letter-spacing:.08em;margin:4px 0 0}
+h1{font-size:24px;margin:6px 0 14px;line-height:1.4}
+p{font-size:16px;line-height:1.75;margin:0 0 12px}
+.small{font-size:13px;color:var(--sub);line-height:1.6}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px;margin:12px 0}
+.btn{display:block;width:100%;border:0;border-radius:12px;padding:16px;font-size:17px;font-weight:700;
+  background:var(--accent);color:#fff;cursor:pointer;text-align:center;text-decoration:none;font-family:inherit;margin-top:10px}
+.btn:disabled{opacity:.4;cursor:default}
+.hud{display:flex;justify-content:space-between;align-items:baseline;font-size:15px;margin:4px 0 8px}
+.prog{height:8px;background:var(--line);border-radius:4px;overflow:hidden;margin-bottom:14px}
+.prog i{display:block;height:100%;background:var(--accent);width:0;transition:width .3s}
+.urns{display:flex;justify-content:center;gap:18px;flex-wrap:wrap}
+.urn{text-align:center;font-weight:700}
+.urn svg{display:block;margin:0 auto 2px}
+.urn .small{font-weight:400}
+.balls{display:flex;gap:14px;justify-content:center;min-height:70px;margin:14px 0 4px}
+.ball{width:62px;height:62px;border-radius:50%;display:flex;align-items:center;justify-content:center;color:#fff;
+  font-weight:800;font-size:18px;opacity:0;transform:scale(.4);transition:all .35s ease}
+.ball.show{opacity:1;transform:scale(1)}
+.ball.r{background:var(--red)} .ball.b{background:var(--blue)}
+.tally{text-align:center;color:var(--sub);min-height:1.7em;font-size:16px}
+.choices{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:6px}
+.choice{border:2px solid var(--line);background:var(--card);border-radius:14px;padding:18px 8px;font-size:19px;font-weight:800;
+  color:var(--ink);font-family:inherit;cursor:pointer}
+.choice .sub{display:block;font-size:13px;font-weight:600;color:var(--sub);margin-top:4px}
+.choice:active{transform:scale(.97)}
+.choice:disabled{opacity:.4;cursor:default}
+.choice.picked{border-color:var(--accent);opacity:1}
+.done{text-align:center;font-size:17px;color:var(--sub);min-height:1.7em;margin-top:8px}
+.reset{display:block;margin:28px auto 0;background:none;border:0;color:var(--sub);font-size:13px;text-decoration:underline;font-family:inherit;cursor:pointer}
+</style>
+</head>
+<body>
+<main class="wrap" id="app"></main>
+
+<script src="config.js"></script>
+<script>
+/* =========================================================
+   設定（ここだけ書き換えてください）
+   ---------------------------------------------------------
+   FORM_URL : Googleフォームの回答用URL（…/viewform まで）
+   ENTRY    : 事前入力URLから調べた entry 番号（数字だけ）
+   フォームの質問はすべて「記述式」で、次の4問を作ります。
+     1 端末ID　2 グループ　3 回答　4 見た玉
+   ゲームの中身（正解の壺など）は config.js で設定します。
+   ========================================================= */
+const FORM_URL = "https://docs.google.com/forms/d/e/1FAIpQLSc9IkGcGxAZT6sAH73k282Ygz6OOySRjX3Aqxt7eIWTY3KaGQ/viewform";
+const ENTRY = {
+  id:      "1701528710",   // 質問1「端末ID」
+  group:   "100227386",    // 質問2「グループ」
+  answers: "1343080301",   // 質問3「回答」
+  draws:   "242369674"     // 質問4「見た玉」
+};
+
+/* ---------------- 以下は書き換え不要 ---------------- */
+const C = URN_CONFIG;
+const KEY = "urn-game-v1";
+const params = new URLSearchParams(location.search);
+function load(){ try { const s = localStorage.getItem(KEY); return s ? JSON.parse(s) : null; } catch(e){ return null; } }
+function save(){ try { localStorage.setItem(KEY, JSON.stringify(state)); } catch(e){} }
+function clearSave(){ try { localStorage.removeItem(KEY); } catch(e){} }
+
+function newState(){
+  // 条件は一人ひとりランダム（教員の確認用に ?g=ind / ?g=shared で固定できる）
+  const forced = params.get("g");
+  const group = (forced === "ind" || forced === "shared") ? forced : (Math.random() < 0.5 ? "ind" : "shared");
+  const id = "u" + Math.random().toString(36).slice(2, 8);
+  return {screen: "intro", group, id, round: 0, draws: [], answers: [], pending: null};
+}
+let state = load() || newState();
+const forcedNow = params.get("g");
+if ((forcedNow === "ind" || forcedNow === "shared") && forcedNow !== state.group && state.answers.length === 0 && !state.pending){
+  state.group = forcedNow;
+}
+
+/* ---------------- 玉と壺 ---------------- */
+function urnBalls(u){ return Array(u.red).fill("r").concat(Array(u.blue).fill("b")); }
+function drawFrom(name){
+  const pool = urnBalls(name === "A" ? C.URN_A : C.URN_B);
+  const out = [];
+  for (let i = 0; i < C.DRAW; i++) out.push(pool.splice(Math.floor(Math.random() * pool.length), 1)[0]);
+  return out.join("");
+}
+function urnSVG(u, label, s){
+  s = s || 1;
+  let balls = "";
+  urnBalls(u).forEach((c, i) => {
+    const col = i % 4, row = Math.floor(i / 4);
+    balls += `<circle cx="${(30 + col * 25) * s}" cy="${(112 - row * 25) * s}" r="${11 * s}" fill="${c === "r" ? "#C8322B" : "#2B5BB5"}"/>`;
+  });
+  return `<div class="urn"><svg width="${140 * s}" height="${140 * s}" viewBox="0 0 ${140 * s} ${140 * s}" role="img" aria-label="${label}：赤${u.red}個・青${u.blue}個">
+    <path d="M${20 * s} ${30 * s} Q${8 * s} ${136 * s} ${70 * s} ${136 * s} Q${132 * s} ${136 * s} ${120 * s} ${30 * s} Z" fill="#fff" stroke="#2A2119" stroke-width="2"/>
+    <rect x="${35 * s}" y="${18 * s}" width="${70 * s}" height="${14 * s}" rx="4" fill="#fff" stroke="#2A2119" stroke-width="2"/>${balls}</svg>
+    ${label}<div class="small">赤${u.red}・青${u.blue}</div></div>`;
+}
+const URNS = (s) => `<div class="urns">${urnSVG(C.URN_A, "壺A", s)}${urnSVG(C.URN_B, "壺B", s)}</div>`;
+
+/* ---------------- 画面 ---------------- */
+const app = document.getElementById("app");
+const esc = s => String(s).replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+
+function render(){
+  save();
+  ({intro: viewIntro, play: viewPlay, end: viewEnd}[state.screen] || viewIntro)();
+  window.scrollTo(0, 0);
+}
+
+function viewIntro(){
+  app.innerHTML = `
+    <p class="eyebrow">どちらの壺？</p>
+    <h1>二つの壺があります</h1>
+    ${URNS(1)}
+    <div class="card">
+      <p>毎回、私（教員）が<b>どちらか一方の壺</b>を選んでいます。その壺から玉を<b>${C.DRAW}個</b>取り出して見せます。</p>
+      <p style="margin:0">取り出された玉を見て、<b>壺Aと壺Bのどちらから取り出したか</b>を当ててください。これを<b>${C.ROUNDS}回</b>くり返します（壺は毎回選び直しています）。</p>
+    </div>
+    <p class="small">成績には関係しません。名前は入力しません。周りの人と画面を見比べたり、相談したりしないでください。答え合わせは授業で行います。</p>
+    <button class="btn" id="go">はじめる</button>
+    ${resetBtn()}`;
+  document.getElementById("go").onclick = () => { state.screen = "play"; render(); };
+  bindReset();
+}
+
+function ballsHTML(d, show){
+  return [...d].map(c => `<div class="ball ${c}${show ? " show" : ""}">${c === "r" ? "赤" : "青"}</div>`).join("");
+}
+function tallyText(d){ const n = [...d].filter(c => c === "r").length; return `赤${n}個・青${d.length - n}個`; }
+
+function viewPlay(){
+  const k = state.round;
+  app.innerHTML = `
+    <p class="eyebrow">どちらの壺？</p>
+    <div class="hud"><span>${k + 1} / ${C.ROUNDS} 回目</span></div>
+    <div class="prog"><i style="width:${(k / C.ROUNDS) * 100}%"></i></div>
+    <div class="card">
+      ${URNS(.6)}
+      <button class="btn" id="draw">玉を${C.DRAW}個取り出す</button>
+      <div class="balls" id="balls"></div>
+      <div class="tally" id="tally"></div>
+    </div>
+    <div class="choices">
+      <button class="choice" data-a="A" disabled>壺A<span class="sub">赤${C.URN_A.red}・青${C.URN_A.blue}</span></button>
+      <button class="choice" data-a="B" disabled>壺B<span class="sub">赤${C.URN_B.red}・青${C.URN_B.blue}</span></button>
+    </div>
+    <div class="done" id="done"></div>`;
+  const drawBtn = document.getElementById("draw");
+  const enableChoices = () => app.querySelectorAll(".choice").forEach(b => b.disabled = false);
+  // 再読み込みしても、同じ回の玉は引き直さない
+  if (state.pending){
+    drawBtn.disabled = true;
+    document.getElementById("balls").innerHTML = ballsHTML(state.pending, true);
+    document.getElementById("tally").textContent = tallyText(state.pending);
+    enableChoices();
+  }
+  drawBtn.onclick = () => {
+    drawBtn.disabled = true;
+    const d = state.group === "ind" ? drawFrom(C.TRUE_URNS[k]) : C.SHARED_DRAWS[k];
+    state.pending = d; save();
+    const box = document.getElementById("balls");
+    box.innerHTML = ballsHTML(d, false);
+    [...box.children].forEach((el, i) => setTimeout(() => el.classList.add("show"), 250 + i * 450));
+    setTimeout(() => { document.getElementById("tally").textContent = tallyText(d); enableChoices(); }, 250 + C.DRAW * 450);
+  };
+  app.querySelectorAll(".choice").forEach(b => b.onclick = () => pick(b.dataset.a, b));
+}
+
+let busy = false;
+function pick(a, btn){
+  if (busy || !state.pending) return;
+  busy = true;
+  app.querySelectorAll(".choice").forEach(b => b.disabled = true);
+  btn.classList.add("picked");
+  state.draws.push(state.pending);
+  state.answers.push(a);
+  state.pending = null;
+  state.round += 1;
+  save();
+  document.getElementById("done").textContent = "記録しました";
+  setTimeout(() => {
+    busy = false;
+    if (state.round >= C.ROUNDS) state.screen = "end";
+    render();
+  }, 700);
+}
+
+function viewEnd(){
+  app.innerHTML = `
+    <p class="eyebrow">どちらの壺？</p>
+    <h1>${C.ROUNDS}回が終わりました</h1>
+    <div class="card"><p style="margin:0">おつかれさまでした。答え合わせは授業で行います。</p></div>
+    <div id="send"></div>
+    ${resetBtn()}`;
+  renderSend();
+  bindReset();
+}
+
+function buildFormUrl(){
+  if (!FORM_URL || !ENTRY.answers) return "";
+  const pairs = [
+    [ENTRY.id,      state.id],
+    [ENTRY.group,   C.GROUP_LABEL[state.group]],
+    [ENTRY.answers, state.answers.join("")],
+    [ENTRY.draws,   state.draws.join("-")]
+  ].filter(([k, v]) => k && v !== "" && v !== undefined);
+  const q = pairs.map(([k, v]) => `entry.${encodeURIComponent(k)}=${encodeURIComponent(v)}`).join("&");
+  return FORM_URL + (FORM_URL.includes("?") ? "&" : "?") + "usp=pp_url&" + q;
+}
+
+function renderSend(){
+  const box = document.getElementById("send");
+  const url = buildFormUrl();
+  if (!url){
+    box.innerHTML = `<div class="card"><p class="small" style="margin:0">（教員の方へ）FORM_URL と ENTRY がまだ設定されていません。index.html の先頭の設定を書き換えてください。<br>記録：${esc(C.GROUP_LABEL[state.group])} / ${esc(state.answers.join(""))} / ${esc(state.draws.join("-"))}</p></div>`;
+    return;
+  }
+  box.innerHTML = `
+    <a class="btn" href="${esc(url)}" target="_blank" rel="noopener">記録を送る</a>
+    <p class="small" style="margin-top:8px">フォームが開いたら、内容を変えずに一番下の<b>「送信」</b>を押してください。</p>`;
+}
+
+function resetBtn(){ return `<button class="reset" id="reset">最初からやり直す</button>`; }
+function bindReset(){
+  const r = document.getElementById("reset");
+  if (!r) return;
+  let armed = false;
+  r.onclick = () => {
+    if (!armed){ armed = true; r.textContent = "もう一度押すと、記録が消えて最初に戻ります"; return; }
+    clearSave(); state = newState(); render();
+  };
+}
+
+render();
+</script>
+</body>
+</html>

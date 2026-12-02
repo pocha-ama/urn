@@ -1,0 +1,455 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>どちらの壺？ 教員用</title>
+<style>
+:root{--bg:#F4EDE1;--card:#FFFBF4;--ink:#2A2119;--sub:#6B5B4B;--accent:#B5532A;--accent2:#2E6B6E;--line:#E2D5C1;--red:#C8322B;--blue:#2B5BB5}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:-apple-system,BlinkMacSystemFont,"Hiragino Sans","Noto Sans JP","Yu Gothic",Meiryo,sans-serif}
+.wrap{max-width:1180px;margin:0 auto;padding:24px 16px 60px}
+h1{font-size:26px;margin:0 0 6px}
+h2{font-size:24px;margin:8px 0 12px}
+h3{font-size:19px;margin:22px 0 8px}
+p{line-height:1.7;margin:0 0 10px}
+.tabs{display:flex;gap:10px;flex-wrap:wrap;margin:16px 0}
+.tabs button,.ctl button{border-radius:10px;padding:11px 18px;font-size:16px;font-weight:700;background:var(--card);color:var(--ink);border:2px solid var(--line);cursor:pointer;font-family:inherit}
+.tabs button.on,.ctl button.on{background:var(--accent);color:#fff;border-color:var(--accent)}
+.panel{display:none}.panel.on{display:block}
+.qrbox{display:flex;gap:36px;align-items:center;flex-wrap:wrap;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:24px}
+#qr{background:#fff;padding:16px;border-radius:12px}
+#qr svg{display:block}
+.big{font-size:34px;font-weight:800;margin:0 0 8px}
+.url{font-size:18px;word-break:break-all;color:var(--accent2);font-weight:700}
+.rules{font-size:20px;line-height:1.9;margin-top:10px}
+.ctl{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin:0 0 14px}
+.ctl label{font-size:15px}
+.ctl input{font-size:16px;padding:6px;border-radius:8px;border:1px solid var(--line)}
+.status{font-size:14px;color:var(--sub)}
+.grid{display:grid;grid-template-columns:3fr 2fr;gap:16px}
+.box{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:18px}
+.stat{display:grid;grid-template-columns:minmax(9em,1fr) auto auto;gap:8px 18px;font-size:19px;align-items:baseline}
+.stat .lab{white-space:nowrap}
+.stat .h{font-size:14px;color:var(--sub);font-weight:700}
+.stat .v{font-size:26px;font-weight:800;text-align:right}
+.stat .lab{font-weight:700}
+table{border-collapse:collapse;width:100%;background:var(--card);font-size:17px}
+th,td{padding:9px 10px;border-bottom:1px solid var(--line);text-align:center}
+th{background:#EDE3D1}
+td.l,th.l{text-align:left}
+.ok{color:var(--accent2);font-weight:800}.ng{color:var(--red);font-weight:800}.tie{color:var(--sub);font-weight:800}
+.ball{display:inline-block;width:20px;height:20px;border-radius:50%;margin:0 1px;vertical-align:middle;color:#fff;font-size:11px;line-height:20px;font-weight:800}
+.ball.r{background:var(--red)}.ball.b{background:var(--blue)}
+.note{font-size:14px;color:var(--sub)}
+textarea{width:100%;height:110px;font-family:monospace;font-size:13px}
+@media (max-width:900px){.grid{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>どちらの壺？ 教員用ページ</h1>
+  <p class="note">QRコードと結果を映すときは、このページを全画面にしてください。「設定（種明かし）」タブは学生に見せない部分です。</p>
+
+  <div class="tabs">
+    <button data-tab="qr" class="on">QRコード</button>
+    <button data-tab="res">結果</button>
+    <button data-tab="truth">設定（種明かし）</button>
+  </div>
+
+  <!-- QR -->
+  <section class="panel on" id="p-qr">
+    <div class="qrbox">
+      <div id="qr"></div>
+      <div>
+        <p class="big">どちらの壺？</p>
+        <p class="url" id="qurl"></p>
+        <div class="rules">成績には関係しない／名前は入力しない<br>周りと画面を見比べない・相談しない<br>終わったら<b>フォームの「送信」</b>まで押す</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 結果 -->
+  <section class="panel" id="p-res">
+    <div class="ctl">
+      <button id="reload">最新の結果を読み込む</button>
+      <button id="auto">自動更新：オフ</button>
+      <button id="reveal">条件名を表示</button>
+      <label>集計の開始時刻 <input type="time" id="since"></label>
+      <span class="status" id="status"></span>
+    </div>
+    <div class="grid">
+      <div class="box">
+        <h2>正答率の比較</h2>
+        <svg id="chart" viewBox="0 0 760 400" width="100%" role="img" aria-label="グループごとの正答率"></svg>
+      </div>
+      <div class="box">
+        <h2>グループごとの結果</h2>
+        <div class="stat" id="stats"></div>
+        <p class="note" style="margin-top:14px">多数決の正答率：各回で、そのグループの多数派の答えが正解だった回の割合（同数の回は0.5回と数える）。</p>
+      </div>
+    </div>
+    <div class="box" style="margin-top:16px">
+      <h2>回ごとの結果</h2>
+      <table id="rounds"></table>
+    </div>
+    <details style="margin-top:22px">
+      <summary class="note">スプレッドシートを読み込めないとき／リハーサル用</summary>
+      <p class="note" style="margin-top:8px">スプレッドシートの「ファイル → ダウンロード → カンマ区切り形式（.csv）」で保存したファイルを読み込めます。</p>
+      <input type="file" id="csvfile" accept=".csv,text/csv">
+      <p class="note" style="margin-top:12px">または、CSVの中身を貼り付けて「貼り付けを読み込む」。</p>
+      <textarea id="csvtext"></textarea>
+      <div class="ctl" style="margin-top:8px"><button id="csvbtn">貼り付けを読み込む</button><button id="demo">リハーサル用の仮データ（60人）</button></div>
+    </details>
+  </section>
+
+  <!-- 種明かし -->
+  <section class="panel" id="p-truth">
+    <table>
+      <tr><th class="l"></th><th>独立な情報（フォーム上は「甲」）</th><th>共有された情報（フォーム上は「乙」）</th></tr>
+      <tr><td class="l">壺</td><td colspan="2" id="t-urn"></td></tr>
+      <tr><td class="l">見る玉</td><td>一人ひとり別々に、正解の壺から無作為に取り出す</td><td>全員が同じ玉（config.js の SHARED_DRAWS）</td></tr>
+      <tr><td class="l">一人ひとりの正答率の理論値<br><span class="note">（多く出た色の壺を選ぶ場合）</span></td><td colspan="2" id="t-p"></td></tr>
+      <tr><td class="l">割り付け</td><td colspan="2">一人ひとりランダムに半々。学生の画面は、見える玉以外まったく同じ</td></tr>
+    </table>
+    <p class="note" style="margin-top:8px">確認用URL：末尾に <b>?g=ind</b> を付けると独立な情報、<b>?g=shared</b> を付けると共有された情報で必ず始まります（最初の回の前に限る）。</p>
+
+    <h3>現在の設定（config.js）</h3>
+    <table id="cfg"></table>
+
+    <h3>クラス全体ではどうなるか（シミュレーション）</h3>
+    <p class="note">学生が全員「多く出た色の壺」を選ぶと仮定して、クラスを1,000回模擬します。共有グループの玉は毎回ランダムに引き直します（つまり、上の設定に限らない一般的な値）。</p>
+    <div class="ctl"><label>各グループの人数 <input type="number" id="simn" value="30" min="3" max="300" style="width:90px"></label><button id="sim">シミュレーション</button></div>
+    <div id="simout"></div>
+
+    <h3>正解の壺と共有の玉を決める（授業の前に一度だけ）</h3>
+    <p class="note">ボタンを押すと、各回の正解の壺をコイン投げ（50%）で決め、その壺から共有グループ用の玉を無作為に取り出します。出てきたコードで config.js の該当する2行を置き換えてください。<br>
+    <b>一度決めたら、結果を見て選び直さないことを勧めます。</b>選び直すと、授業で見せる結果が都合よく選ばれたものになります。</p>
+    <div class="ctl"><button id="gen">正解の壺と共有の玉を決める</button></div>
+    <textarea id="genout" readonly></textarea>
+  </section>
+</div>
+
+<script src="qrcode.js"></script>
+<script src="config.js"></script>
+<script>
+/* =========================================================
+   設定（ここだけ書き換えてください）
+   SHEET_URL : フォームの回答が入るGoogleスプレッドシートのURL
+               （共有を「リンクを知っている全員：閲覧者」にしておく）
+   ========================================================= */
+const SHEET_URL = "https://docs.google.com/spreadsheets/d/1DCOJquSf5HRHF4Cg2si5WWwnXGiT7NyAEPAjkkLvRAA/edit?usp=sharing";   // 例 "https://docs.google.com/spreadsheets/d/XXXXXXXX/edit"
+
+/* ---------------- 以下は書き換え不要 ---------------- */
+const C = URN_CONFIG, R = C.ROUNDS;
+const GROUPS = {
+  [C.GROUP_LABEL.ind]:    {key: "ind",    name: "独立な情報（一人ずつ別の玉）", short: "独立な情報", alias: "グループ1", color: "#B5532A"},
+  [C.GROUP_LABEL.shared]: {key: "shared", name: "共有された情報（全員が同じ玉）", short: "共有された情報", alias: "グループ2", color: "#2E6B6E"}
+};
+
+/* ---------- タブ ---------- */
+document.querySelectorAll(".tabs button").forEach(b => b.onclick = () => {
+  document.querySelectorAll(".tabs button").forEach(x => x.classList.toggle("on", x === b));
+  document.querySelectorAll(".panel").forEach(p => p.classList.toggle("on", p.id === "p-" + b.dataset.tab));
+  if (b.dataset.tab === "res" && !lastRows) loadSheet();
+});
+
+/* ---------- QR ---------- */
+(function(){
+  const url = new URL("./", location.href).href;
+  document.getElementById("qurl").textContent = url;
+  const box = document.getElementById("qr");
+  if (location.protocol === "file:"){
+    box.style.maxWidth = "380px";
+    box.innerHTML = "<b>このページはパソコンの中のファイルとして開かれています。</b><br>GitHub Pagesの公開URL（https://〜.github.io/〜/teacher.html）から開き直してください。";
+    return;
+  }
+  if (!window.qrcode){ box.textContent = "qrcode.js が同じフォルダにありません。"; return; }
+  const q = qrcode(0, "M"); q.addData(url); q.make();
+  box.innerHTML = q.createSvgTag({cellSize: 10, margin: 0, scalable: true});
+  const svg = box.querySelector("svg"); svg.setAttribute("width", "380"); svg.setAttribute("height", "380");
+})();
+
+/* ---------- 玉の計算 ---------- */
+function urnBalls(u){ return Array(u.red).fill("r").concat(Array(u.blue).fill("b")); }
+function drawFrom(name){
+  const pool = urnBalls(name === "A" ? C.URN_A : C.URN_B), out = [];
+  for (let i = 0; i < C.DRAW; i++) out.push(pool.splice(Math.floor(Math.random() * pool.length), 1)[0]);
+  return out.join("");
+}
+const nRed = d => [...d].filter(c => c === "r").length;
+// 玉が指す壺（赤が多ければA、青が多ければB、同数なら null）
+function pointsTo(d){
+  const r = nRed(d), b = d.length - r;
+  const aMoreRed = C.URN_A.red > C.URN_B.red;
+  if (r === b) return null;
+  return (r > b) === aMoreRed ? "A" : "B";
+}
+const ballsHTML = d => [...d].map(c => `<span class="ball ${c}">${c === "r" ? "赤" : "青"}</span>`).join("");
+const pct = x => isNaN(x) ? "–" : Math.round(x * 100) + "%";
+
+// 理論値：正解の壺から取り出した玉が正解を指す確率（壺Aの場合。対称なのでBも同じ）
+function theoreticalP(){
+  function comb(n, k){ if (k < 0 || k > n) return 0; let r = 1; for (let i = 1; i <= k; i++) r = r * (n - k + i) / i; return r; }
+  const u = C.URN_A, N = u.red + u.blue; let p = 0;
+  for (let r = 0; r <= C.DRAW; r++){
+    const pr = comb(u.red, r) * comb(u.blue, C.DRAW - r) / comb(N, C.DRAW);
+    const d = "r".repeat(r) + "b".repeat(C.DRAW - r);
+    const t = pointsTo(d);
+    p += pr * (t === "A" ? 1 : t === null ? .5 : 0);
+  }
+  return p;
+}
+
+/* ---------- 種明かしタブ ---------- */
+(function(){
+  document.getElementById("t-urn").innerHTML = `壺A：赤${C.URN_A.red}・青${C.URN_A.blue}　／　壺B：赤${C.URN_B.red}・青${C.URN_B.blue}。毎回${C.DRAW}個を戻さずに取り出す。全${R}回（両方同じ）`;
+  document.getElementById("t-p").textContent = `約${Math.round(theoreticalP() * 100)}%（両方同じ）`;
+  let rows = `<tr><th>回</th><th>正解の壺</th><th>共有グループが見る玉</th><th>その玉が指す壺</th></tr>`, hit = 0, bad = [];
+  for (let k = 0; k < R; k++){
+    const t = C.TRUE_URNS[k], d = C.SHARED_DRAWS[k] || "", p = pointsTo(d);
+    if (p === t) hit++;
+    if (d.length !== C.DRAW || /[^rb]/.test(d)) bad.push(k + 1);
+    rows += `<tr><td>${k + 1}</td><td>${t}</td><td>${ballsHTML(d)}</td><td class="${p === t ? "ok" : "ng"}">${p || "同数"}${p === t ? "（正解）" : "（不正解）"}</td></tr>`;
+  }
+  rows += `<tr><th colspan="3" class="l">共有グループの玉が正解を指している回</th><th>${hit} / ${R}</th></tr>`;
+  if (C.TRUE_URNS.length !== R || C.SHARED_DRAWS.length !== R) rows += `<tr><td colspan="4" class="ng">config.js の TRUE_URNS と SHARED_DRAWS の数が ROUNDS（${R}）と一致していません。</td></tr>`;
+  if (bad.length) rows += `<tr><td colspan="4" class="ng">SHARED_DRAWS の第${bad.join("・")}回の書き方が正しくありません（r と b を${C.DRAW}文字）。</td></tr>`;
+  document.getElementById("cfg").innerHTML = rows;
+})();
+
+document.getElementById("sim").onclick = () => {
+  const n = Math.max(3, parseInt(document.getElementById("simn").value, 10) || 30), K = 1000;
+  const vote = a => { const x = a.filter(v => v === "A").length, y = a.length - x; return x > y ? "A" : y > x ? "B" : (Math.random() < .5 ? "A" : "B"); };
+  const guess = d => pointsTo(d) || (Math.random() < .5 ? "A" : "B");
+  let ii = 0, im = 0, si = 0, sm = 0, allOk = 0;
+  for (let c = 0; c < K; c++){
+    let smClass = 0;
+    for (let k = 0; k < R; k++){
+      const t = Math.random() < .5 ? "A" : "B";
+      const ind = Array.from({length: n}, () => guess(drawFrom(t)));
+      const g = guess(drawFrom(t)), sh = Array(n).fill(g);
+      ii += ind.filter(v => v === t).length / n; si += sh.filter(v => v === t).length / n;
+      im += vote(ind) === t; const s = vote(sh) === t; sm += s; smClass += s;
+    }
+    if (smClass === R) allOk++;
+  }
+  const T = K * R;
+  document.getElementById("simout").innerHTML = `<table>
+    <tr><th class="l">グループ（各${n}人）</th><th>一人ひとりの平均正答率</th><th>多数決の正答率</th></tr>
+    <tr><td class="l">独立な情報</td><td>${pct(ii / T)}</td><td><b>${pct(im / T)}</b></td></tr>
+    <tr><td class="l">共有された情報</td><td>${pct(si / T)}</td><td><b>${pct(sm / T)}</b></td></tr></table>
+    <p class="note" style="margin-top:8px">共有グループの多数決が${R}回とも正解になるクラスの割合：${pct(allOk / K)}（このとき、授業1回では差が見えない）。<br>
+    実際の学生は「多く出た色」どおりに答えるとは限らないため、本番の値はこれより低くなりうる。</p>`;
+};
+
+document.getElementById("gen").onclick = () => {
+  const t = Array.from({length: R}, () => Math.random() < .5 ? "A" : "B");
+  const d = t.map(drawFrom);
+  const hit = d.filter((x, i) => pointsTo(x) === t[i]).length;
+  document.getElementById("genout").value =
+`  TRUE_URNS: [${t.map(x => `"${x}"`).join(", ")}],
+  SHARED_DRAWS: [${d.map(x => `"${x}"`).join(", ")}],
+// （参考）共有グループの玉が正解を指す回：${hit} / ${R}　決めた日時：${new Date().toLocaleString("ja-JP")}`;
+};
+
+/* ---------- データの読み込み ---------- */
+let lastRows = null, revealed = false, timer = null;
+const statusEl = document.getElementById("status");
+const COLS = {time: "タイムスタンプ", id: "ID", group: "グループ", answers: "回答", draws: "玉"};
+function findCols(labels){
+  const idx = {};
+  for (const [k, word] of Object.entries(COLS)) idx[k] = labels.findIndex(l => String(l || "").includes(word));
+  if (idx.time < 0) idx.time = 0;
+  return idx;
+}
+function parseTime(v){
+  if (v instanceof Date) return v;
+  const s = String(v || "");
+  let m = s.match(/Date\((\d+),(\d+),(\d+)(?:,(\d+),(\d+),(\d+))?/);
+  if (m) return new Date(+m[1], +m[2], +m[3], +(m[4]||0), +(m[5]||0), +(m[6]||0));
+  m = s.match(/(\d{4})\/(\d{1,2})\/(\d{1,2})\s+(\d{1,2}):(\d{2})(?::(\d{2}))?/);
+  if (m) return new Date(+m[1], +m[2]-1, +m[3], +m[4], +m[5], +(m[6]||0));
+  const d = new Date(s); return isNaN(d) ? null : d;
+}
+function toRecords(labels, rows){
+  const c = findCols(labels);
+  if (c.group < 0 || c.answers < 0) throw new Error("列が見つかりません。フォームの質問文に「グループ」「回答」などの言葉が入っているか確認してください。");
+  const get = (r, k) => c[k] >= 0 ? r[c[k]] : "";
+  const byId = new Map();
+  rows.forEach((r, i) => {
+    const rec = {
+      time: parseTime(get(r, "time")),
+      id: String(get(r, "id") || "row" + i),
+      group: String(get(r, "group") || "").trim(),
+      answers: String(get(r, "answers") || "").toUpperCase().replace(/[^AB]/g, "").slice(0, R),
+      draws: String(get(r, "draws") || "")
+    };
+    if (!GROUPS[rec.group] || rec.answers.length === 0) return;
+    byId.set(rec.id, rec);   // 同じ端末から2回送られたら、後のものを使う
+  });
+  return [...byId.values()];
+}
+function sheetId(){ const m = SHEET_URL.match(/\/d\/([a-zA-Z0-9-_]+)/); return m ? m[1] : ""; }
+function loadSheet(){
+  const id = sheetId();
+  if (!id){ statusEl.textContent = "SHEET_URL が未設定です（teacher.html の設定）。下の「読み込めないとき」からCSVも使えます。"; return; }
+  statusEl.textContent = "読み込み中…";
+  const cb = "gv" + Date.now(), s = document.createElement("script");
+  const fail = setTimeout(() => { statusEl.textContent = "読み込めませんでした。スプレッドシートの共有が「リンクを知っている全員：閲覧者」になっているか確認してください。"; cleanup(); }, 12000);
+  function cleanup(){ delete window[cb]; s.remove(); }
+  window[cb] = resp => {
+    clearTimeout(fail); cleanup();
+    if (!resp || resp.status === "error"){
+      statusEl.textContent = "読み込めませんでした：" + ((resp && resp.errors && resp.errors[0] && resp.errors[0].detailed_message) || "共有設定を確認してください");
+      return;
+    }
+    const labels = resp.table.cols.map(c => c.label);
+    const rows = resp.table.rows.map(r => r.c.map(cell => cell ? (cell.v !== null && cell.v !== undefined ? cell.v : (cell.f || "")) : ""));
+    useData(labels, rows, "スプレッドシート");
+  };
+  s.src = `https://docs.google.com/spreadsheets/d/${id}/gviz/tq?tqx=responseHandler:${cb}&headers=1&_=${Date.now()}`;
+  s.onerror = () => { clearTimeout(fail); cleanup(); statusEl.textContent = "読み込めませんでした（ネットワーク）。"; };
+  document.body.appendChild(s);
+}
+function parseCSV(text){
+  const out = []; let row = [], f = "", q = false;
+  for (let i = 0; i < text.length; i++){
+    const ch = text[i];
+    if (q){ if (ch === '"'){ if (text[i+1] === '"'){ f += '"'; i++; } else q = false; } else f += ch; }
+    else if (ch === '"') q = true;
+    else if (ch === ","){ row.push(f); f = ""; }
+    else if (ch === "\n" || ch === "\r"){ if (ch === "\r" && text[i+1] === "\n") i++; row.push(f); out.push(row); row = []; f = ""; }
+    else f += ch;
+  }
+  if (f !== "" || row.length){ row.push(f); out.push(row); }
+  return out.filter(r => r.some(x => x !== ""));
+}
+function useCSV(text, src){
+  const t = parseCSV(text.replace(/^﻿/, ""));
+  if (t.length < 1){ statusEl.textContent = "CSVが空です。"; return; }
+  useData(t[0], t.slice(1), src);
+}
+function useData(labels, rows, src){
+  try {
+    lastRows = toRecords(labels, rows);
+    draw();
+    const t = new Date();
+    statusEl.textContent = `${src}から読み込み（${t.getHours()}:${String(t.getMinutes()).padStart(2,"0")}:${String(t.getSeconds()).padStart(2,"0")}）`;
+  } catch(e){ statusEl.textContent = e.message; }
+}
+
+/* ---------- 集計と描画 ---------- */
+function filtered(){
+  const v = document.getElementById("since").value;
+  if (!v || !lastRows) return lastRows || [];
+  const [h, m] = v.split(":").map(Number);
+  return lastRows.filter(r => { if (!r.time) return true; const t = new Date(r.time), lim = new Date(t); lim.setHours(h, m, 0, 0); return t >= lim; });
+}
+const gname = g => revealed ? GROUPS[g].name : GROUPS[g].alias;
+const gshort = g => revealed ? GROUPS[g].short : GROUPS[g].alias;
+
+function summarize(rows){
+  const res = {};
+  for (const g of Object.keys(GROUPS)){
+    const S = rows.filter(r => r.group === g);
+    const scores = S.map(r => { let ok = 0; [...r.answers].forEach((a, k) => { if (a === C.TRUE_URNS[k]) ok++; }); return ok / r.answers.length; });
+    const rounds = Array.from({length: R}, (_, k) => {
+      const ans = S.map(r => r.answers[k]).filter(Boolean);
+      const a = ans.filter(x => x === "A").length, b = ans.length - a, t = C.TRUE_URNS[k];
+      const maj = !ans.length ? null : a === b ? "tie" : ((a > b ? "A" : "B") === t ? "ok" : "ng");
+      return {n: ans.length, a, b, correct: ans.length ? ans.filter(x => x === t).length / ans.length : NaN, maj};
+    });
+    const counted = rounds.filter(x => x.maj);
+    res[g] = {
+      n: S.length,
+      indiv: scores.length ? scores.reduce((s, x) => s + x, 0) / scores.length : NaN,
+      best: scores.length ? Math.max(...scores) : NaN,
+      maj: counted.length ? counted.reduce((s, x) => s + (x.maj === "ok" ? 1 : x.maj === "tie" ? .5 : 0), 0) / counted.length : NaN,
+      majOk: counted.filter(x => x.maj === "ok").length, majN: counted.length,
+      rounds
+    };
+  }
+  return res;
+}
+
+function draw(){
+  const S = summarize(filtered()), g = Object.keys(GROUPS);
+  // 棒グラフ
+  const W = 760, H = 400, L = 70, Rm = 20, T = 30, B = 70;
+  const y = v => T + (H - T - B) * (1 - v);
+  const cats = [["indiv", "一人ひとりの平均正答率"], ["maj", "多数決の正答率"]];
+  let svg = "";
+  for (let v = 0; v <= 1.001; v += .25){
+    svg += `<line x1="${L}" x2="${W-Rm}" y1="${y(v)}" y2="${y(v)}" stroke="#E2D5C1"/>`;
+    svg += `<text x="${L-12}" y="${y(v)+6}" text-anchor="end" font-size="17" fill="#6B5B4B">${Math.round(v*100)}%</text>`;
+  }
+  const cw = (W - L - Rm) / cats.length, bw = 110;
+  cats.forEach(([k, lab], ci) => {
+    const cx = L + cw * (ci + .5);
+    svg += `<text x="${cx}" y="${H-B+32}" text-anchor="middle" font-size="19" font-weight="700" fill="#2A2119">${lab}</text>`;
+    g.forEach((gr, gi) => {
+      const v = S[gr][k], x = cx + (gi === 0 ? -bw - 6 : 6);
+      if (isNaN(v)) return;
+      svg += `<rect x="${x}" y="${y(v)}" width="${bw}" height="${y(0) - y(v)}" rx="4" fill="${GROUPS[gr].color}"/>`;
+      svg += `<text x="${x + bw/2}" y="${y(v) - 8}" text-anchor="middle" font-size="22" font-weight="800" fill="${GROUPS[gr].color}">${pct(v)}</text>`;
+    });
+  });
+  svg += g.map((gr, gi) => `<rect x="${L + gi * 330}" y="${H-24}" width="18" height="18" rx="3" fill="${GROUPS[gr].color}"/><text x="${L + gi * 330 + 26}" y="${H-9}" font-size="17" fill="#2A2119">${gname(gr)}（${S[gr].n}人）</text>`).join("");
+  if (!S[g[0]].n && !S[g[1]].n) svg += `<text x="${(L+W-Rm)/2}" y="${H/2}" text-anchor="middle" font-size="20" fill="#6B5B4B">まだ回答がありません</text>`;
+  document.getElementById("chart").innerHTML = svg;
+
+  // 数値
+  const row = (lab, f) => `<span class="lab">${lab}</span>` + g.map(k => `<span class="v" style="color:${GROUPS[k].color}">${f(S[k])}</span>`).join("");
+  document.getElementById("stats").innerHTML =
+    `<span></span>` + g.map(k => `<span class="h" style="text-align:right">${gshort(k)}</span>`).join("") +
+    row("人数", s => s.n) +
+    row("一人ひとりの平均正答率", s => pct(s.indiv)) +
+    row("最高得点者の正答率", s => pct(s.best)) +
+    row("多数決で正解した回", s => s.majN ? `${s.majOk} / ${s.majN}` : "–") +
+    row("多数決の正答率", s => pct(s.maj));
+
+  // 回ごと
+  const mark = m => m === "ok" ? `<span class="ok">◯</span>` : m === "ng" ? `<span class="ng">×</span>` : m === "tie" ? `<span class="tie">同数</span>` : "–";
+  let t = `<tr><th>回</th><th>正解</th>` + g.map(k => `<th>${gshort(k)}<br>正解した人</th><th>${gshort(k)}<br>多数決</th>`).join("") + (revealed ? `<th>共有グループが見た玉</th>` : "") + `</tr>`;
+  for (let k = 0; k < R; k++){
+    t += `<tr><td>${k + 1}</td><td>${C.TRUE_URNS[k]}</td>` + g.map(gr => { const x = S[gr].rounds[k]; return `<td>${pct(x.correct)}<span class="note">（A ${x.a}・B ${x.b}）</span></td><td>${mark(x.maj)}</td>`; }).join("")
+      + (revealed ? `<td>${ballsHTML(C.SHARED_DRAWS[k] || "")}</td>` : "") + `</tr>`;
+  }
+  document.getElementById("rounds").innerHTML = t;
+}
+
+/* ---------- ボタン ---------- */
+document.getElementById("reload").onclick = loadSheet;
+document.getElementById("auto").onclick = e => {
+  if (timer){ clearInterval(timer); timer = null; e.target.textContent = "自動更新：オフ"; e.target.classList.remove("on"); }
+  else { loadSheet(); timer = setInterval(loadSheet, 15000); e.target.textContent = "自動更新：15秒ごと"; e.target.classList.add("on"); }
+};
+document.getElementById("reveal").onclick = e => {
+  revealed = !revealed; e.target.textContent = revealed ? "条件名を隠す" : "条件名を表示"; e.target.classList.toggle("on", revealed);
+  if (lastRows) draw();
+};
+document.getElementById("since").onchange = () => { if (lastRows) draw(); };
+document.getElementById("csvfile").onchange = e => {
+  const f = e.target.files[0]; if (!f) return;
+  const r = new FileReader(); r.onload = () => useCSV(r.result, "CSVファイル"); r.readAsText(f, "utf-8");
+};
+document.getElementById("csvbtn").onclick = () => useCSV(document.getElementById("csvtext").value, "貼り付けたCSV");
+document.getElementById("demo").onclick = () => {
+  // リハーサル用：9割の人が「多く出た色の壺」を選ぶと仮定（本番のデータではない）
+  const labels = ["タイムスタンプ", "端末ID", "グループ", "回答", "見た玉"], rows = [];
+  for (let i = 0; i < 60; i++){
+    const ind = i % 2 === 0, ds = [], as = [];
+    for (let k = 0; k < R; k++){
+      const d = ind ? drawFrom(C.TRUE_URNS[k]) : C.SHARED_DRAWS[k];
+      let a = pointsTo(d) || (Math.random() < .5 ? "A" : "B");
+      if (Math.random() < .1) a = a === "A" ? "B" : "A";
+      ds.push(d); as.push(a);
+    }
+    rows.push(["", "demo" + i, ind ? C.GROUP_LABEL.ind : C.GROUP_LABEL.shared, as.join(""), ds.join("-")]);
+  }
+  useData(labels, rows, "仮データ");
+};
+</script>
+</body>
+</html>
