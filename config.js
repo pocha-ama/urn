@@ -12,10 +12,10 @@ const URN_CONFIG = {
   DRAW: 3,                         // 1回に取り出す玉の数（戻さずに取り出す）
 
   // 各回の正解の壺（"A" または "B"）
-  TRUE_URNS: ["A", "B", "B", "A", "A", "B", "A", "B"],
+  TRUE_URNS: ["B", "A", "B", "A", "A", "B", "A", "A"],
 
   // 「共有」グループの全員に見せる玉（各回、正解の壺から取り出したもの。r=赤, b=青）
-  SHARED_DRAWS: ["rrb", "rbb", "bbr", "rbr", "brb", "bbb", "rrr", "rrb"],
+  SHARED_DRAWS: ["rrb", "brr", "rrr", "rrb", "rbr", "rrr", "rbr", "rbb"],
 
   // フォームに送るグループ名（学生に条件が分からないよう中立な名前にしている）
   GROUP_LABEL: { ind: "甲", shared: "乙" }
